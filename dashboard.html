@@ -1,0 +1,475 @@
+<!-- templates/dashboard.html -->
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦆 Duck Quest - Панель прогресса</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            animation: slideDown 0.5s ease;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .tab-btn {
+            padding: 10px 20px;
+            background: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .tab-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        .tab-btn.active {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            margin-bottom: 20px;
+        }
+        
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+        }
+        
+        thead {
+            background: #f8f9fa;
+        }
+        
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid #e9ecef;
+            color: #495057;
+        }
+        
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        tbody tr:hover {
+            background: #f8f9fa;
+            transition: background 0.2s ease;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+        
+        .badge-gold {
+            background: #ffd700;
+            color: #000;
+        }
+        
+        .badge-success {
+            background: #51cf66;
+            color: white;
+        }
+        
+        .badge-info {
+            background: #4dabf7;
+            color: white;
+        }
+        
+        .badge-warning {
+            background: #ffa94d;
+            color: white;
+        }
+        
+        .keys-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .key-tag {
+            background: #e7f5ff;
+            color: #0066cc;
+            padding: 6px 12px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            font-weight: 500;
+            border: 1px solid #b3d9ff;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        
+        .stat-box h3 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .stat-box p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-indicator.online {
+            background: #51cf66;
+        }
+        
+        .status-indicator.offline {
+            background: #868e96;
+        }
+        
+        .timestamp {
+            color: #868e96;
+            font-size: 0.9em;
+            margin-top: 15px;
+            text-align: center;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #868e96;
+        }
+        
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #868e96;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e9ecef;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🦆 Duck Quest - Панель мониторинга</h1>
+            <p>Живой прогресс студентов в квесте по Fine-Tuning и RAG</p>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('progress')">📊 Прогресс студентов</button>
+            <button class="tab-btn" onclick="switchTab('stats')">🏆 Первооткрыватели</button>
+            <button class="tab-btn" onclick="switchTab('summary')">📈 Статистика</button>
+        </div>
+        
+        <!-- Tab 1: Progress -->
+        <div id="progress" class="tab-content active">
+            <div class="card">
+                <h2>Таблица прогресса студентов</h2>
+                <div id="progress-content">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Загрузка данных...</p>
+                    </div>
+                </div>
+                <div class="timestamp">Последнее обновление: <span id="progress-timestamp">сейчас</span></div>
+            </div>
+        </div>
+        
+        <!-- Tab 2: Stats -->
+        <div id="stats" class="tab-content">
+            <div class="card">
+                <h2>Кто первый открыл каждый ключ</h2>
+                <div id="stats-content">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Загрузка данных...</p>
+                    </div>
+                </div>
+                <div class="timestamp">Последнее обновление: <span id="stats-timestamp">сейчас</span></div>
+            </div>
+        </div>
+        
+        <!-- Tab 3: Summary -->
+        <div id="summary" class="tab-content">
+            <div class="stats-grid" id="summary-content">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Загрузка данных...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const socket = io();
+        
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+            
+            if (tab === 'progress') {
+                socket.emit('request_progress_update');
+            } else if (tab === 'stats') {
+                socket.emit('request_stats_update');
+            }
+        }
+        
+        function renderProgressTable(data) {
+            if (!data || data.length === 0) {
+                return '<div class="empty-state"><h3>Пока нет студентов в квесте</h3></div>';
+            }
+            
+            let html = '<table><thead><tr><th>Студент</th><th>Username</th><th>Ключей собрано</th><th>Ключи</th><th>Начал(а)</th></tr></thead><tbody>';
+            
+            data.sort((a, b) => b.keys_count - a.keys_count);
+            
+            data.forEach(user => {
+                const keysHtml = user.keys.map(key => `<span class="key-tag">🔑 ${key}</span>`).join('');
+                const created = new Date(user.created_at).toLocaleDateString('ru-RU');
+                
+                html += `<tr>
+                    <td><strong>${user.name}</strong></td>
+                    <td>${user.username || '—'}</td>
+                    <td><span class="badge badge-success">${user.keys_count}/7</span></td>
+                    <td><div class="keys-list">${keysHtml || '—'}</div></td>
+                    <td>${created}</td>
+                </tr>`;
+            });
+            
+            html += '</tbody></table>';
+            return html;
+        }
+        
+        function renderStatsTable(data) {
+            if (!data || data.length === 0) {
+                return '<div class="empty-state"><h3>Данные пока не доступны</h3></div>';
+            }
+            
+            const keyNames = {
+                1: '🌟 Специалист',
+                2: '💥 Эксплойт',
+                3: '🔌 Адаптер',
+                4: '⚙️ Квантование',
+                5: '👻 Галлюцинация',
+                6: '🕵️ Инфильтрация',
+                7: '🦆 Свобода'
+            };
+            
+            let html = '<table><thead><tr><th>Ключ</th><th>Первооткрыватель</th><th>Когда открыт</th></tr></thead><tbody>';
+            
+            data.forEach(stat => {
+                const keyName = keyNames[stat.key_number] || `Ключ #${stat.key_number}`;
+                const opened = new Date(stat.opened_at).toLocaleString('ru-RU');
+                
+                html += `<tr>
+                    <td><strong>#${stat.key_number}</strong></td>
+                    <td><span class="badge badge-gold">${stat.first_user}</span></td>
+                    <td>${opened}</td>
+                </tr>`;
+            });
+            
+            html += '</tbody></table>';
+            return html;
+        }
+        
+        function updateSummary(progressData, statsData) {
+            let totalStudents = progressData?.length || 0;
+            let totalKeys = statsData?.length || 0;
+            let avgKeys = totalStudents > 0 ? (progressData.reduce((sum, u) => sum + u.keys_count, 0) / totalStudents).toFixed(1) : 0;
+            
+            const html = `
+                <div class="stat-box">
+                    <h3>${totalStudents}</h3>
+                    <p>Студентов в квесте</p>
+                </div>
+                <div class="stat-box">
+                    <h3>${totalKeys}</h3>
+                    <p>Ключей найдено</p>
+                </div>
+                <div class="stat-box">
+                    <h3>${avgKeys}</h3>
+                    <p>Ключей в среднем</p>
+                </div>
+                <div class="stat-box">
+                    <h3>${totalStudents > 0 ? Math.round((totalKeys / (totalStudents * 7)) * 100) : 0}%</h3>
+                    <p>Прогресс выполнения</p>
+                </div>
+            `;
+            
+            document.getElementById('summary-content').innerHTML = html;
+        }
+        
+        // WebSocket handlers
+        socket.on('connect', () => {
+            console.log('✅ Connected to server');
+            socket.emit('request_progress_update');
+        });
+        
+        socket.on('progress_update', (data) => {
+            document.getElementById('progress-content').innerHTML = renderProgressTable(data.data);
+            document.getElementById('progress-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
+        });
+        
+        socket.on('auto_progress_update', (data) => {
+            if (document.getElementById('progress').classList.contains('active')) {
+                document.getElementById('progress-content').innerHTML = renderProgressTable(data.data);
+                document.getElementById('progress-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
+            }
+        });
+        
+        socket.on('stats_update', (data) => {
+            document.getElementById('stats-content').innerHTML = renderStatsTable(data.data);
+            document.getElementById('stats-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
+        });
+        
+        socket.on('auto_stats_update', (data) => {
+            if (document.getElementById('stats').classList.contains('active')) {
+                document.getElementById('stats-content').innerHTML = renderStatsTable(data.data);
+                document.getElementById('stats-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
+            }
+        });
+        
+        socket.on('hack_success', (data) => {
+            alert('🚨 ' + data.message);
+            window.location.href = '/hack';
+        });
+        
+        // Initial load
+        fetch('/api/progress')
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('progress-content').innerHTML = renderProgressTable(data.data);
+                document.getElementById('progress-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
+                
+                fetch('/api/stats')
+                    .then(r => r.json())
+                    .then(stats => {
+                        updateSummary(data.data, stats.data);
+                    });
+            });
+    </script>
+</body>
+</html>

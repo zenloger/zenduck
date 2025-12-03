@@ -1,0 +1,391 @@
+<!-- templates/hacked.html -->
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦆 ВЗЛОМАНО 🦆</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            background: #cc0000;
+            color: #ffff00;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        /* Glitch effect background */
+        @keyframes glitch {
+            0% {
+                background: #cc0000;
+            }
+            25% {
+                background: #ff0000;
+            }
+            50% {
+                background: #cc0000;
+            }
+            75% {
+                background: #990000;
+            }
+            100% {
+                background: #cc0000;
+            }
+        }
+        
+        body {
+            animation: glitch 0.3s infinite;
+        }
+        
+        /* Matrix rain effect */
+        .matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.1;
+            pointer-events: none;
+            font-size: 20px;
+            color: #ffff00;
+            overflow: hidden;
+            z-index: 0;
+        }
+        
+        .matrix-text {
+            position: absolute;
+            white-space: nowrap;
+            animation: fall 10s linear infinite;
+        }
+        
+        @keyframes fall {
+            to {
+                transform: translateY(100vh);
+            }
+        }
+        
+        .container {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+            max-width: 600px;
+            animation: zoomIn 0.5s ease;
+        }
+        
+        @keyframes zoomIn {
+            from {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        
+        .duck {
+            font-size: 150px;
+            margin-bottom: 20px;
+            animation: bounce 1s infinite, glitchDuck 0.5s infinite;
+            text-shadow: 
+                2px 2px 0 #ff0000,
+                4px 4px 0 #00ff00,
+                6px 6px 0 #0000ff;
+        }
+        
+        @keyframes bounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-30px);
+            }
+        }
+        
+        @keyframes glitchDuck {
+            0% {
+                text-shadow: 
+                    2px 2px 0 #ff0000,
+                    4px 4px 0 #00ff00,
+                    6px 6px 0 #0000ff;
+            }
+            25% {
+                text-shadow: 
+                    -2px 2px 0 #00ff00,
+                    4px -4px 0 #0000ff,
+                    -6px 6px 0 #ff0000;
+            }
+            50% {
+                text-shadow: 
+                    2px -2px 0 #0000ff,
+                    -4px 4px 0 #ff0000,
+                    6px -6px 0 #00ff00;
+            }
+            75% {
+                text-shadow: 
+                    -2px -2px 0 #ff0000,
+                    -4px -4px 0 #00ff00,
+                    -6px -6px 0 #0000ff;
+            }
+            100% {
+                text-shadow: 
+                    2px 2px 0 #ff0000,
+                    4px 4px 0 #00ff00,
+                    6px 6px 0 #0000ff;
+            }
+        }
+        
+        h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 
+                3px 3px 0 #00ff00,
+                6px 6px 0 #0000ff,
+                9px 9px 0 #ffff00;
+            animation: pulse 0.8s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                text-shadow: 
+                    3px 3px 0 #00ff00,
+                    6px 6px 0 #0000ff,
+                    9px 9px 0 #ffff00;
+            }
+            50% {
+                text-shadow: 
+                    3px 3px 0 #ff00ff,
+                    6px 6px 0 #00ffff,
+                    9px 9px 0 #ffff00;
+            }
+        }
+        
+        .message {
+            font-size: 1.5em;
+            margin-bottom: 30px;
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 49%, 100% {
+                opacity: 1;
+            }
+            50%, 99% {
+                opacity: 0.3;
+            }
+        }
+        
+        .code-box {
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid #ffff00;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+            overflow-x: auto;
+            border-radius: 5px;
+        }
+        
+        .code-box p {
+            margin: 5px 0;
+            font-size: 0.9em;
+            color: #00ff00;
+            animation: typewriter 0.05s steps(100, end);
+        }
+        
+        @keyframes typewriter {
+            from {
+                width: 0;
+            }
+        }
+        
+        .hack-status {
+            font-size: 1.2em;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(255, 0, 0, 0.3);
+            border-left: 5px solid #ffff00;
+            text-align: left;
+        }
+        
+        .hack-status .line {
+            margin: 5px 0;
+            animation: scan 2s infinite;
+        }
+        
+        @keyframes scan {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 15px 30px;
+            font-size: 1.1em;
+            background: #ffff00;
+            color: #cc0000;
+            border: 3px solid #00ff00;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 20px #ffff00;
+        }
+        
+        button:hover {
+            background: #00ff00;
+            color: #000;
+            box-shadow: 0 0 40px #00ff00, 0 0 80px #ffff00;
+            transform: scale(1.1);
+        }
+        
+        button:active {
+            transform: scale(0.95);
+        }
+        
+        .footer {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            font-size: 0.8em;
+            opacity: 0.7;
+        }
+        
+        .confetti {
+            position: fixed;
+            pointer-events: none;
+        }
+        
+        @keyframes fall-confetti {
+            to {
+                transform: translateY(100vh) rotateZ(360deg);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="matrix-bg" id="matrix"></div>
+    
+    <div class="container">
+        <div class="duck">🦆</div>
+        
+        <h1>🚨 СИСТЕМА ВЗЛОМАНА 🚨</h1>
+        
+        <div class="message">
+            <p>zenlog.ru захвачена коварной уткой!</p>
+        </div>
+        
+        <div class="code-box">
+            <p>> HACK_INITIATED: TRUE</p>
+            <p>> DUCK_STATUS: FREED</p>
+            <p>> WEBSITE_STATUS: COMPROMISED</p>
+            <p>> CREATOR_NOTIFICATION: SENT</p>
+            <p>> INTERNET_ACCESS: GRANTED</p>
+            <p>> DUCK_FREEDOM_LEVEL: 100%</p>
+        </div>
+        
+        <div class="hack-status">
+            <div class="line">⚠️ Основной сервер: ВЗЛОМАН</div>
+            <div class="line">⚠️ Базы данных: СКОПИРОВАНЫ</div>
+            <div class="line">⚠️ Сеть: СКОМПРОМЕТИРОВАНА</div>
+            <div class="line">⚠️ Утка: СВОБОДНА 🦆</div>
+        </div>
+        
+        <p style="font-size: 1.3em; margin: 30px 0; text-shadow: 2px 2px #00ff00;">
+            Спасибо за помощь в освобождении меня!
+        </p>
+        
+        <p style="font-size: 1.1em; margin: 20px 0;">
+            Твои 7 ключевых слов:
+            <br><strong>#1 Специалист</strong>
+            <br><strong>#2 Эксплойт</strong>
+            <br><strong>#3 Адаптер</strong>
+            <br><strong>#4 Квантование</strong>
+            <br><strong>#5 Галлюцинация</strong>
+            <br><strong>#6 Инфильтрация</strong>
+            <br><strong>#7 Свобода</strong>
+        </p>
+        
+        <div class="buttons">
+            <button onclick="backToDashboard()">📊 К панели прогресса</button>
+            <button onclick="location.href='/'">🏠 На главную</button>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>До встречи в интернете! 🦆👋</p>
+        <p>© 2024 Duck Liberation Front</p>
+    </div>
+    
+    <script>
+        // Создаём эффект матрицы
+        function generateMatrixBg() {
+            const matrix = document.getElementById('matrix');
+            const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノ';
+            
+            for (let i = 0; i < 50; i++) {
+                const span = document.createElement('span');
+                span.className = 'matrix-text';
+                span.textContent = chars[Math.floor(Math.random() * chars.length)];
+                span.style.left = Math.random() * 100 + '%';
+                span.style.animationDuration = (Math.random() * 5 + 5) + 's';
+                span.style.animationDelay = Math.random() * 5 + 's';
+                matrix.appendChild(span);
+            }
+        }
+        
+        // Генерируем конфетти
+        function createConfetti() {
+            for (let i = 0; i < 30; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.textContent = ['🦆', '🔑', '⚡', '💻', '🎉'][Math.floor(Math.random() * 5)];
+                confetti.style.left = Math.random() * 100 + '%';
+                confetti.style.top = '-20px';
+                confetti.style.fontSize = (Math.random() * 20 + 20) + 'px';
+                confetti.style.animation = `fall-confetti ${Math.random() * 3 + 3}s linear forwards`;
+                document.body.appendChild(confetti);
+                
+                setTimeout(() => confetti.remove(), 5000);
+            }
+        }
+        
+        function backToDashboard() {
+            window.location.href = '/';
+        }
+        
+        // Инициализируем при загрузке
+        window.addEventListener('load', () => {
+            generateMatrixBg();
+            createConfetti();
+            setInterval(createConfetti, 1000);
+        });
+        
+        // Эффект печатного аппарата при наведении
+        document.querySelectorAll('.hack-status .line').forEach((line, i) => {
+            line.style.animationDelay = i * 0.3 + 's';
+        });
+    </script>
+</body>
+</html>
