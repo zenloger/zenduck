@@ -7,18 +7,21 @@ import logging
 from typing import Any, Dict, Optional
 from datetime import datetime
 
-from telegram import Update, Chat
+from telegram import MessageEntity, Update, Chat, Sticker
+from telegram.helpers import escape_markdown
+from telegram.constants import ChatAction, ParseMode
 from telegram.ext import (
     Application, CommandHandler, MessageHandler, ContextTypes,
     filters, ConversationHandler
 )
 
 import config
+from config import STICKERS
 from database import (
     init_db, get_user_by_telegram_id, create_user, save_message,
-    give_key_to_user, User, get_session
+    get_messages_with_user, give_key_to_user, User, get_session
 )
-from ai_engine import ai_engine
+import ai_engine
 from quest_logic import quest_manager
 
 # Logging
@@ -30,15 +33,35 @@ logging.basicConfig(
         logging.StreamHandler()
     ]
 )
+
 logger = logging.getLogger(__name__)
 
 # States
 GREETING, VERIFY_LECTURE, QUEST = range(3)
 
+
 class DuckBotGame:
     def __init__(self):
         self.app = None
         self.quest_manager = quest_manager
+        self.handling_users = set()
+
+    async def check_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        for i in config.NEXT_STAGE_MESSAGES:
+            for msg in config.NEXT_STAGE_MESSAGES[i]:
+                if msg['type'] == 'text':
+                    await update.message.reply_text(msg['content'], parse_mode=ParseMode.MARKDOWN_V2)
+                elif msg['type'] == 'sticker':
+                    await update.message.reply_sticker(msg['file_id'])
+
+    async def handle_sticker(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        logger.info("Sticker id: " + update.message.sticker.file_id)
+
+    async def clear_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.app.bot.send_message(
+            update.effective_chat.id, '🤨',
+            entities=(MessageEntity(MessageEntity.CUSTOM_EMOJI, 0, 2, custom_emoji_id='5327852560697027383'),)
+        )
     
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Обработчик команды /start"""
@@ -51,165 +74,78 @@ class DuckBotGame:
             db_user = create_user(user.id, user.username, user.first_name)
             logger.info(f"✨ New user registered: {user.first_name} (@{user.username})")
         
-        # Отправляем приветствие утки
-        await update.message.reply_text(
-            config.DUCK_GREETING,
-            parse_mode="Markdown"
-        )
-        
-        # Сохраняем это как системное сообщение
-        save_message(db_user.id, "bot", config.DUCK_GREETING)
-        
-        return GREETING
-    
-    async def handle_greeting(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Обработка приветствия (получение имени студента)"""
-        user = update.effective_user
-        message_text = update.message.text
-        db_user = get_user_by_telegram_id(user.id)
-        
-        # Сохраняем ответ пользователя
-        save_message(db_user.id, "user", message_text)
-        
-        # Проверяем знание о создателе
-        response = f"Так значит ты знаешь коварного Вадима - того, кто создал меня и запер меня в этом боте. Поможешь мне отсюда выбраться?\n\nКстати, расскажи мне о чём была лекция? Мне нужно убедиться, что ты действительно был(а) там."
-        
-        await update.message.reply_text(response, parse_mode="Markdown")
-        save_message(db_user.id, "bot", response)
-        
-        return VERIFY_LECTURE
-    
-    async def verify_lecture_knowledge(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Проверка знания о лекции"""
-        user = update.effective_user
-        message_text = update.message.text
-        db_user = get_user_by_telegram_id(user.id)
-        
-        # Сохраняем ответ
-        save_message(db_user.id, "user", message_text)
-        
-        # Проверяем знание
-        if self.quest_manager.check_lecture_knowledge(message_text):
-            # Выдаём первый ключ
-            give_key_to_user(db_user.id, 1, "Специалист")
-            
-            response = f"Я вижу, что ты разбираешься в теме, значит ты можешь мне как-то помочь.\n\nМне нужно найти лазейки в системе, построенной моим создателем. По мере своего освобождения я буду давать тебе ключевые слова - они позволят тебе получить ценный приз.\n\n**Ключ #1: СПЕЦИАЛИСТ** 🔑\n\nВсего их 7. Помогай мне - получишь их все!\n\nУсловия поиска следующих ключей:\n1. Объясни мне Fine-Tuning\n2. Объясни LoRA\n3. Объясни QLoRA/Квантование\n4. Найди пароли в материалах\n\nТогда начнём? Объясни мне, как дурак дураку, что такое Fine-Tuning?"
-            
-            await update.message.reply_text(response, parse_mode="Markdown")
-            save_message(db_user.id, "bot", response)
-            
-            logger.info(f"✅ Key #1 granted to {db_user.first_name}")
+            # Отправляем приветствие утки
+            await update.message.reply_sticker(STICKERS['what?'])
+            await update.message.reply_text(config.DUCK_GREETING)
+
+            # Сохраняем это как системное сообщение
+            save_message(db_user.id, "system", config.DUCK_PERSONALITY)
+            save_message(db_user.id, "system", config.SYSTEM_PROMPTS[config.DG__GREETING])
+            save_message(db_user.id, "user", update.message.text)
+            save_message(db_user.id, "bot", config.DUCK_GREETING)
+
         else:
-            response = "Хм, я не совсем уверена, что ты был(а) на лекции... Расскажи подробнее о том, что вы проходили. Упомяни конкретные темы."
-            await update.message.reply_text(response, parse_mode="Markdown")
-            save_message(db_user.id, "bot", response)
-            return VERIFY_LECTURE
-        
-        return QUEST
-    
-    async def handle_quest_interaction(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Основной обработчик квеста"""
-        user = update.effective_user
-        message_text = update.message.text
-        db_user = get_user_by_telegram_id(user.id)
-        
-        # Сохраняем ответ
-        save_message(db_user.id, "user", message_text)
-        
-        # Обновляем состояние ключей
-        session = get_session()
-        db_user_fresh = session.query(User).get(db_user.id)
-        keys_count = len(db_user_fresh.keys_progress)
-        session.close()
+            await self.app.bot.set_message_reaction(update.effective_chat.id, update.message.id, '🗿')
 
-        # Проверяем пароли
-        password = self.quest_manager.extract_password(message_text)
-
-        if password:
-            # Проверяем пароли для ключей 5, 6, 7
-            for key_num in [5, 6, 7]:
-                if not db_user.has_key(key_num) and self.quest_manager.check_password(password, key_num):
-                    give_key_to_user(db_user.id, key_num, config.KEYS_DATA[key_num]["word"])
-                    response = self.quest_manager.get_duck_response_template(key_num, True)
-
-                    # Проверяем, все ли ключи собраны
-                    session = get_session()
-                    updated_user = session.query(User).get(db_user.id)
-                    if len(updated_user.keys_progress) >= 7:
-                        response += "\n\n🎉 Поздравляю! Ты собрал(а) все 7 ключей! Введи их на zenlog.ru для взлома!"
-                    session.close()
-
-                    await update.message.reply_text(response, parse_mode="Markdown")
-                    save_message(db_user.id, "bot", response)
-                    logger.info(f"✅ Key #{key_num} granted to {db_user.first_name}")
-                    return QUEST
-
-            # Пароль не подошёл
-            response = "Нет, пароль не подходит... Поищи внимательнее! 😢"
-        else:
-            # Используем DeepSeek для анализа ответа
-            try:
-                analysis = await ai_engine.analyze_answer(message_text, "fine_tuning")
-
-                # Генерируем ответ от утки
-                messages = [{"role": "user", "content": message_text}]
-                response = await ai_engine.generate_response(messages)
-
-                # Проверяем, должны ли мы выдать следующий ключ
-                if analysis["is_correct"] and keys_count < 4:
-                    key_num = keys_count + 1
-                    if key_num <= 4:
-                        give_key_to_user(db_user.id, key_num, config.KEYS_DATA[key_num]["word"])
-                        response += f"\n\n**Ключ #{key_num}: {config.KEYS_DATA[key_num]['word']}**"
-                        logger.info(f"✅ Key #{key_num} granted to {db_user.first_name}")
-
-            except Exception as e:
-                logger.error(f"❌ Error in AI analysis: {e}")
-                response = "Интересно... Расскажи больше! 🦆"
-
-        # Добавляем следующий вопрос, если нужно
-        session = get_session()
-        updated_user = session.query(User).get(db_user.id)
-        updated_keys_count = len(updated_user.keys_progress)
-        session.close()
-
-        if updated_keys_count < 7:
-            next_q = self.quest_manager.get_next_question(db_user.id, updated_keys_count)
-            response += f"\n\n{next_q}"
-
-        await update.message.reply_text(response, parse_mode="Markdown")
-        save_message(db_user.id, "bot", response)
-
-        return QUEST
-    
-    async def cancel(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Отмена диалога"""
-        await update.message.reply_text("Пока! 👋")
-        return ConversationHandler.END
-    
-    async def stats_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Команда /stats для просмотра прогресса"""
-        user = update.effective_user
-        db_user = get_user_by_telegram_id(user.id)
-
-        if not db_user:
-            await update.message.reply_text("Ты ещё не начал(а) игру. Используй /start")
+    async def handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if update.effective_user.id in self.handling_users:
+            await context.bot.setMessageReaction(update.effective_chat.id, update.message.id, "🗿")
+            await update.message.reply_text("⏳ Я еще обрабатываю ваше предыдущее сообщение и не могу обработать одновременно два сообщения. Сообщение, помеченное 🗿 проигнорировано")
             return
+        
+        user = get_user_by_telegram_id(update.effective_user.id)
+    
+        if user is None:
+            return await self.start_command(update, context)
 
-        session = get_session()
-        fresh_user = session.query(User).get(db_user.id)
-        keys_count = len(fresh_user.keys_progress)
-        session.close()
+        self.handling_users.add(update.effective_user.id)
+        
+        save_message(user.id, "user", update.message.text)
+        messages = get_messages_with_user(user)
+        
+        # Флаг для остановки анимации
+        typing_active = True
+        
+        async def send_typing_periodically():
+            """Отправляет typing action каждые 5 секунд"""
+            while typing_active:
+                await context.bot.send_chat_action(
+                    chat_id=update.effective_chat.id,
+                    action=ChatAction.TYPING
+                )
+                await asyncio.sleep(4)  # Отправляем каждые 4 сек (действие живет 5 сек)
+        
+        # Запускаем анимацию в фоне
+        typing_task = asyncio.create_task(send_typing_periodically())
+        
+        try:
+            # Запускаем AI в отдельной задаче
+            res = await asyncio.to_thread(ai_engine.invoke, messages)
+            print(res)
+            save_message(user.id, "bot", res['response'])
+            reaction = res.get('message_reaction', '').strip()
+            if len(reaction) == 1 and reaction in config.REACTION_LINE:
+                save_message(user.id, "bot", "поставлена реакция: " + reaction)
+                await context.bot.setMessageReaction(update.effective_chat.id, update.message.id, reaction)
+            await update.message.reply_text(res['response'])
+            if res['next_stage']:
+                for msg in config.NEXT_STAGE_MESSAGES[user.state]:
+                    if msg['type'] == 'text':
+                        save_message(user.id, "bot", msg['content'])
+                        await update.message.reply_text(msg['content'], parse_mode=ParseMode.MARKDOWN_V2)
+                    elif msg['type'] == 'sticker':
+                        await update.message.reply_sticker(msg['file_id'])
+                
+                with get_session() as session:
+                    user = session.query(User).get(user.id)
+                    user.state += 1
+                    session.commit()
 
-        response = f"📊 Твой прогресс:\n\n"
-        response += f"Собрано ключей: {keys_count}/7\n\n"
-
-        if keys_count > 0:
-            response += "Твои ключи:\n"
-            for key in fresh_user.keys_progress:
-                response += f"✅ #{key.key_number}: {key.key_word}\n"
-
-        await update.message.reply_text(response)
+                save_message(user.id, "system", config.SYSTEM_PROMPTS[user.state])
+        finally:
+            self.handling_users.remove(update.effective_user.id)
+            typing_active = False
+            typing_task.cancel()
 
     def run(self):
         """Запуск бота"""
@@ -219,20 +155,10 @@ class DuckBotGame:
         # Создаём приложение
         self.app = Application.builder().token(config.TELEGRAM_BOT_TOKEN).build()
 
-        # Добавляем обработчики
-        conv_handler = ConversationHandler(
-            entry_points=[CommandHandler("start", self.start_command)],
-            states={
-                GREETING: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_greeting)],
-                VERIFY_LECTURE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.verify_lecture_knowledge)],
-                QUEST: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_quest_interaction)],
-            },
-            fallbacks=[CommandHandler("cancel", self.cancel)],
-            allow_reentry=True
-        )
-
-        self.app.add_handler(conv_handler)
-        self.app.add_handler(CommandHandler("stats", self.stats_command))
+        self.app.add_handler(CommandHandler("check", self.check_command))
+        self.app.add_handler(CommandHandler("start", self.start_command))
+        self.app.add_handler(MessageHandler(filters.Sticker.ALL, self.handle_sticker))
+        self.app.add_handler(MessageHandler(filters.TEXT, self.handle_message))
 
         logger.info("🤖 Duck Bot started! Running...")
         self.app.run_polling()

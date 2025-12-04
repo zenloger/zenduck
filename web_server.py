@@ -204,12 +204,12 @@ def broadcast_updates():
                     "data": progress,
                     "timestamp": datetime.utcnow().isoformat(),
                     "count": len(progress)
-                }, broadcast=True)
+                })
                 
                 socketio.emit('auto_stats_update', {
                     "data": stats,
                     "timestamp": datetime.utcnow().isoformat()
-                }, broadcast=True)
+                })
         
         except Exception as e:
             logger.error(f"❌ Error in broadcast: {e}")
