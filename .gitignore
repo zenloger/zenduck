@@ -90,9 +90,5 @@ instance/
 # Celery
 celerybeat-schedule
 
-# Docker
-.dockerignore
-Dockerfile
-
 # Git
 .git/
