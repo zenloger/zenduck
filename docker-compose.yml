@@ -47,6 +47,8 @@ services:
     networks:
       - duck_network
     command: python run_all.py  # ✅ Запускаем run_all.py
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 networks:
   duck_network:
