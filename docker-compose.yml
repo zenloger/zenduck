@@ -2,28 +2,6 @@
 version: '3.8'
 
 services:
-  # PostgreSQL база данных
-  postgres:
-    image: postgres:16-alpine
-    container_name: duck_postgres
-    restart: always
-    environment:
-      POSTGRES_USER: duck_user
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
-      POSTGRES_DB: duck_bot
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "5432:5432"
-    volumes:
-      - ./postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U duck_user -d duck_bot"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - duck_network
-
   # Python приложение (бот + веб-сервер)
   app:
     build:
@@ -31,9 +9,6 @@ services:
       dockerfile: Dockerfile
     container_name: duck_app
     restart: always
-    depends_on:
-      postgres:
-        condition: service_healthy
     ports:
       - "3001:5000"  # ✅ Веб-сервер на 3001
     volumes:
