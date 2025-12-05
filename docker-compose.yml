@@ -18,7 +18,6 @@ services:
       # Можно переопределить через docker-compose
       - FLASK_HOST=0.0.0.0
       - FLASK_PORT=5000
-      - DATABASE_URL=postgresql://duck_user:${POSTGRES_PASSWORD:-changeme}@postgres:5432/duck_bot
     networks:
       - duck_network
     command: python run_all.py  # ✅ Запускаем run_all.py
