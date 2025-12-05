@@ -202,5 +202,5 @@ def get_global_stats():
         
         return result
 
-Base.metadata.drop_all(bind=engine)  # Удалить старые таблицы
+# Base.metadata.drop_all(bind=engine)  # Удалить старые таблицы
 Base.metadata.create_all(bind=engine)  # Создать новые

@@ -5,7 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🦆 Duck Quest - Панель прогресса</title>
-    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -42,6 +41,14 @@
         .header p {
             font-size: 1.1em;
             opacity: 0.9;
+        }
+        
+        .last-update {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+            opacity: 0.8;
         }
         
         .tabs {
@@ -98,7 +105,6 @@
         table {
             width: 100%;
             border-collapse: collapse;
-            overflow: hidden;
         }
         
         thead {
@@ -141,22 +147,6 @@
             color: white;
         }
         
-        .badge-info {
-            background: #4dabf7;
-            color: white;
-        }
-        
-        .badge-warning {
-            background: #ffa94d;
-            color: white;
-        }
-        
-        .keys-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        
         .key-tag {
             background: #e7f5ff;
             color: #0066cc;
@@ -165,6 +155,8 @@
             font-size: 0.9em;
             font-weight: 500;
             border: 1px solid #b3d9ff;
+            margin: 2px;
+            display: inline-block;
         }
         
         .stats-grid {
@@ -191,60 +183,10 @@
             opacity: 0.9;
         }
         
-        .status-indicator {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            margin-right: 8px;
-            animation: pulse 2s infinite;
-        }
-        
-        .status-indicator.online {
-            background: #51cf66;
-        }
-        
-        .status-indicator.offline {
-            background: #868e96;
-        }
-        
-        .timestamp {
-            color: #868e96;
-            font-size: 0.9em;
-            margin-top: 15px;
-            text-align: center;
-        }
-        
         .empty-state {
             text-align: center;
             padding: 40px;
             color: #868e96;
-        }
-        
-        .empty-state h3 {
-            margin-bottom: 10px;
-            color: #495057;
-        }
-        
-        @keyframes slideDown {
-            from {
-                opacity: 0;
-                transform: translateY(-20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-        
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
         }
         
         .loading {
@@ -266,13 +208,33 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
             <h1>🦆 Duck Quest - Панель мониторинга</h1>
-            <p>Живой прогресс студентов в квесте по Fine-Tuning и RAG</p>
+            <p>Прогресс студентов в квесте по Fine-Tuning и RAG</p>
+        </div>
+        
+        <div class="last-update">
+            Последнее обновление: <span id="last-update-time">загрузка...</span>
         </div>
         
         <div class="tabs">
@@ -291,7 +253,6 @@
                         <p>Загрузка данных...</p>
                     </div>
                 </div>
-                <div class="timestamp">Последнее обновление: <span id="progress-timestamp">сейчас</span></div>
             </div>
         </div>
         
@@ -305,7 +266,6 @@
                         <p>Загрузка данных...</p>
                     </div>
                 </div>
-                <div class="timestamp">Последнее обновление: <span id="stats-timestamp">сейчас</span></div>
             </div>
         </div>
         
@@ -321,20 +281,18 @@
     </div>
     
     <script>
-        const socket = io();
+        let currentTab = 'progress';
         
         function switchTab(tab) {
+            currentTab = tab;
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             
             document.getElementById(tab).classList.add('active');
             event.target.classList.add('active');
             
-            if (tab === 'progress') {
-                socket.emit('request_progress_update');
-            } else if (tab === 'stats') {
-                socket.emit('request_stats_update');
-            }
+            // Загружаем данные для активной вкладки
+            loadData();
         }
         
         function renderProgressTable(data) {
@@ -354,7 +312,7 @@
                     <td><strong>${user.name}</strong></td>
                     <td>${user.username || '—'}</td>
                     <td><span class="badge badge-success">${user.keys_count}/7</span></td>
-                    <td><div class="keys-list">${keysHtml || '—'}</div></td>
+                    <td>${keysHtml || '—'}</td>
                     <td>${created}</td>
                 </tr>`;
             });
@@ -385,7 +343,7 @@
                 const opened = new Date(stat.opened_at).toLocaleString('ru-RU');
                 
                 html += `<tr>
-                    <td><strong>#${stat.key_number}</strong></td>
+                    <td><strong>${keyName}</strong></td>
                     <td><span class="badge badge-gold">${stat.first_user}</span></td>
                     <td>${opened}</td>
                 </tr>`;
@@ -395,81 +353,66 @@
             return html;
         }
         
-        function updateSummary(progressData, statsData) {
-            let totalStudents = progressData?.length || 0;
-            let totalKeys = statsData?.length || 0;
-            let avgKeys = totalStudents > 0 ? (progressData.reduce((sum, u) => sum + u.keys_count, 0) / totalStudents).toFixed(1) : 0;
-            
+        function renderSummary(data) {
             const html = `
                 <div class="stat-box">
-                    <h3>${totalStudents}</h3>
+                    <h3>${data.total_students}</h3>
                     <p>Студентов в квесте</p>
                 </div>
                 <div class="stat-box">
-                    <h3>${totalKeys}</h3>
+                    <h3>${data.total_keys_found}</h3>
                     <p>Ключей найдено</p>
                 </div>
                 <div class="stat-box">
-                    <h3>${avgKeys}</h3>
+                    <h3>${data.avg_keys}</h3>
                     <p>Ключей в среднем</p>
                 </div>
                 <div class="stat-box">
-                    <h3>${totalStudents > 0 ? Math.round((totalKeys / (totalStudents * 7)) * 100) : 0}%</h3>
+                    <h3>${data.completion_percent}%</h3>
                     <p>Прогресс выполнения</p>
                 </div>
             `;
             
-            document.getElementById('summary-content').innerHTML = html;
+            return html;
         }
         
-        // WebSocket handlers
-        socket.on('connect', () => {
-            console.log('✅ Connected to server');
-            socket.emit('request_progress_update');
-        });
-        
-        socket.on('progress_update', (data) => {
-            document.getElementById('progress-content').innerHTML = renderProgressTable(data.data);
-            document.getElementById('progress-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
-        });
-        
-        socket.on('auto_progress_update', (data) => {
-            if (document.getElementById('progress').classList.contains('active')) {
-                document.getElementById('progress-content').innerHTML = renderProgressTable(data.data);
-                document.getElementById('progress-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
-            }
-        });
-        
-        socket.on('stats_update', (data) => {
-            document.getElementById('stats-content').innerHTML = renderStatsTable(data.data);
-            document.getElementById('stats-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
-        });
-        
-        socket.on('auto_stats_update', (data) => {
-            if (document.getElementById('stats').classList.contains('active')) {
-                document.getElementById('stats-content').innerHTML = renderStatsTable(data.data);
-                document.getElementById('stats-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
-            }
-        });
-        
-        socket.on('hack_success', (data) => {
-            alert('🚨 ' + data.message);
-            window.location.href = '/hack';
-        });
-        
-        // Initial load
-        fetch('/api/progress')
-            .then(r => r.json())
-            .then(data => {
-                document.getElementById('progress-content').innerHTML = renderProgressTable(data.data);
-                document.getElementById('progress-timestamp').innerText = new Date().toLocaleTimeString('ru-RU');
+        async function loadData() {
+            try {
+                if (currentTab === 'progress') {
+                    const response = await fetch('/api/progress');
+                    const result = await response.json();
+                    
+                    if (result.status === 'success') {
+                        document.getElementById('progress-content').innerHTML = renderProgressTable(result.data);
+                    }
+                } else if (currentTab === 'stats') {
+                    const response = await fetch('/api/stats');
+                    const result = await response.json();
+                    
+                    if (result.status === 'success') {
+                        document.getElementById('stats-content').innerHTML = renderStatsTable(result.data);
+                    }
+                } else if (currentTab === 'summary') {
+                    const response = await fetch('/api/summary');
+                    const result = await response.json();
+                    
+                    if (result.status === 'success') {
+                        document.getElementById('summary-content').innerHTML = renderSummary(result.data);
+                    }
+                }
                 
-                fetch('/api/stats')
-                    .then(r => r.json())
-                    .then(stats => {
-                        updateSummary(data.data, stats.data);
-                    });
-            });
+                // Обновляем время
+                document.getElementById('last-update-time').textContent = new Date().toLocaleTimeString('ru-RU');
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+        
+        // Загружаем данные сразу
+        loadData();
+        
+        // Автообновление каждые 5 секунд
+        setInterval(loadData, 5000);
     </script>
 </body>
 </html>

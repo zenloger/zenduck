@@ -4,6 +4,7 @@ Telegram бот с LangGraph для игры про утку
 """
 import asyncio
 import logging
+import httpx
 from typing import Any, Dict, Optional
 from datetime import datetime
 
@@ -129,6 +130,8 @@ class DuckBotGame:
                 await context.bot.setMessageReaction(update.effective_chat.id, update.message.id, reaction)
             await update.message.reply_text(res['response'])
             if res['next_stage']:
+                if user.state == config.DG__END:
+                    return
                 for msg in config.NEXT_STAGE_MESSAGES[user.state]:
                     if msg['type'] == 'text':
                         save_message(user.id, "bot", msg['content'])
@@ -142,6 +145,9 @@ class DuckBotGame:
                     session.commit()
 
                 save_message(user.id, "system", config.SYSTEM_PROMPTS[user.state])
+                if user.state == config.DG__END:
+                    async with httpx.AsyncClient() as client:
+                        await client.get(f"{config.ZENLOG_URL}/hack?hacked=true", timeout=5.0)
         finally:
             self.handling_users.remove(update.effective_user.id)
             typing_active = False
