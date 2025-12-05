@@ -139,6 +139,7 @@ class DuckBotGame:
                     elif msg['type'] == 'sticker':
                         await update.message.reply_sticker(msg['file_id'])
                 
+                key_progress = give_key_to_user(user.id, user.state, config.KEYS[user.state])
                 with get_session() as session:
                     user = session.query(User).get(user.id)
                     user.state += 1

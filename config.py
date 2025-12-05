@@ -106,6 +106,16 @@ STICKERS = {
     'stars': 'CAACAgIAAxkBAAIChGkyFyoxj2EOQp86PsAcA4nQCTF7AAJKRgAC9fHhS-uRnlXD3QkjNgQ',
 }
 
+KEYS=[
+    "Специалист",
+    "Эксплойт",
+    "Адаптер",
+    "Квантование",
+    "Галлюцинация",
+    "Свиток",
+    "Свобода"
+]
+
 (
     DG__GREETING,
     DG__PUZZLE_FINE_TUNING,
