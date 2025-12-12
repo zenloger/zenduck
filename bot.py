@@ -20,7 +20,7 @@ import config
 from config import STICKERS
 from database import (
     init_db, get_user_by_telegram_id, create_user, save_message,
-    get_messages_with_user, give_key_to_user, User, get_session
+    get_messages_with_user, give_key_to_user, User, get_session, clear_context
 )
 import ai_engine
 from quest_logic import quest_manager
@@ -59,10 +59,21 @@ class DuckBotGame:
         logger.info("Sticker id: " + update.message.sticker.file_id)
 
     async def clear_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        await self.app.bot.send_message(
-            update.effective_chat.id, '🤨',
-            entities=(MessageEntity(MessageEntity.CUSTOM_EMOJI, 0, 2, custom_emoji_id='5327852560697027383'),)
-        )
+        user = update.effective_user
+        db_user = get_user_by_telegram_id(user.id)
+        clear_context(db_user)
+
+        await self.app.bot.send_message(update.effective_chat.id, 'Контекст очищен!')
+
+        # Отправляем приветствие утки
+        await update.message.reply_sticker(STICKERS['what?'])
+        await update.message.reply_text(config.DUCK_GREETING)
+
+        # Сохраняем это как системное сообщение
+        save_message(db_user.id, "system", config.DUCK_PERSONALITY)
+        save_message(db_user.id, "system", config.SYSTEM_PROMPTS[config.DG__GREETING])
+        save_message(db_user.id, "user", "Привет!")
+        save_message(db_user.id, "bot", config.DUCK_GREETING)
     
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Обработчик команды /start"""
@@ -162,7 +173,8 @@ class DuckBotGame:
         # Создаём приложение
         self.app = Application.builder().token(config.TELEGRAM_BOT_TOKEN).build()
 
-        self.app.add_handler(CommandHandler("check", self.check_command))
+        self.app.add_handler(CommandHandler("_check", self.check_command))
+        self.app.add_handler(CommandHandler("clear", self.clear_command))
         self.app.add_handler(CommandHandler("start", self.start_command))
         self.app.add_handler(MessageHandler(filters.Sticker.ALL, self.handle_sticker))
         self.app.add_handler(MessageHandler(filters.TEXT, self.handle_message))

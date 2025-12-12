@@ -119,6 +119,12 @@ def create_user(telegram_id, username, first_name):
         session.commit()
         return user
 
+def clear_context(user: User):
+    with get_session() as session:
+        session.query(Message).filter_by(user_id=user.id, in_context=True).update({
+            "in_context": False
+        })
+
 def get_messages_with_user(user: User):
     with get_session() as session:
         messages = session.query(Message).filter_by(user_id=user.id, in_context=True).all()
