@@ -124,6 +124,10 @@ def clear_context(user: User):
         session.query(Message).filter_by(user_id=user.id, in_context=True).update({
             "in_context": False
         })
+        session.query(User).filter_by(id=user.id).update({
+            "state": 0
+        })
+        
 
 def get_messages_with_user(user: User):
     with get_session() as session:
